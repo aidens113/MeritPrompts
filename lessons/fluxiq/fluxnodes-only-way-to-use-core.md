@@ -24,6 +24,12 @@ than extending it, and keep the structure-audit rule that lets only the FluxNode
 call the engine entry passing. The panel's configuration, keys and project management are
 not a way to automate and stay panel APIs.
 
+The user added: "regardless of what client is connecting to (local or hosted server or
+cloud server), the client uses the fluxnode sdk which should take in params for connecting
+to any type of server". So `@fluxiq/sdk` is the one client library. Its connection settings
+reach any server (local, hosted, self-hosted, cloud) with the matching credential, it runs
+in a browser and in Node, and no client hand-writes its own connection to Core.
+
 Why: one path means a capability built or fixed once works for every client, and parity
 between the web and other environments holds by construction instead of by testing two
 code paths against each other. A second door drifts: the chat and the SDK had already
