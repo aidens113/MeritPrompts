@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Added Gemini (Antigravity) runtime support: `GEMINI.md`, `templates/GEMINI.md`, pointer in
+  `AGENTS.md` and `templates/AGENTS.md`, `new-project` scaffolding, README documentation, and
+  `install.mjs --gemini` (installing `AGENTS.md` and `GEMINI.md` into `$GEMINI_HOME` or
+  `~/.gemini/config` with 24,000-byte per-file cap enforcement, backups, config preservation,
+  and `--check` drift detection). Configured **Orchestrator** with **Gemini 4 Neon** as the
+  lead/planner model and native subagent tiers (`inherit`, `flash`, `flash_lite`, `pro`) rather
+  than hardcoded arbitrary Gemini model IDs. Bumped package version to `0.4.0`.
+  Validation: `npm test` passed all 103 tests; `npm pack --dry-run` confirmed `GEMINI.md` and
+  `templates/GEMINI.md` are packaged; `node install.mjs --gemini --apply` and `--check` passed
+  against `~/.gemini/config` (`AGENTS.md` 12,687 bytes, `GEMINI.md` 12,959 bytes).
+
 - Set the Codex ceiling to GPT-6.1 Sol Max. Lead and heavy work use Sol Max; escalation
   stays within Sol reasoning levels. Astra is prohibited for all roles and fallbacks.
   Validation: all 52 tests passed; installer assertions verify the Sol Max lead/heavy roles
