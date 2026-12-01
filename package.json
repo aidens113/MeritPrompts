@@ -1,13 +1,13 @@
 {
   "name": "meritprompts",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "type": "module",
   "description": "Shared Claude Code, Codex, and Gemini (Antigravity) rules, Claude agents and hooks, and automatic git and npm release management",
   "repository": { "type": "git", "url": "https://github.com/aidens113/MeritPrompts.git" },
   "homepage": "https://github.com/aidens113/MeritPrompts#readme",
   "bugs": { "url": "https://github.com/aidens113/MeritPrompts/issues" },
   "bin": { "meritprompts": "bin/meritprompts.mjs" },
-  "files": ["AGENTS.md", "CLAUDE.md", "CODEX.md", "GEMINI.md", "agents", "bin", "hooks", "lessons", "skills", "templates", "tools", "install.mjs"],
+  "files": ["AGENTS.md", "CLAUDE.md", "CODEX.md", "GEMINI.md", "agents", "gemini-agents", "bin", "hooks", "lessons", "skills", "templates", "tools", "install.mjs"],
   "scripts": {
     "test": "node --test tests/hooks.test.mjs tests/git.test.mjs tests/install.test.mjs tests/working-docs-audit.test.mjs tests/heavy-slot.test.mjs",
     "install-config": "node install.mjs",
