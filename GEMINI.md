@@ -1,69 +1,90 @@
 # MeritPrompts: Gemini (Antigravity) specifics
 
-Read AGENTS.md for shared policy. This guide applies only to Gemini / Antigravity sessions.
+Read AGENTS.md for shared policy. This guide applies only to Antigravity sessions (both Gemini
+and Claude model tracks).
 
 ## Model routing
 
-These are MeritPrompts defaults for Gemini / Antigravity sessions. Respect an explicit user
-model choice over these defaults.
+**Do not use Orchestrator mode.** Select the lead model directly in Antigravity's model picker
+or CLI (`agy`). Respect an explicit user model choice over these defaults.
 
-**Lead & Orchestrator:** Select **Orchestrator** with **Gemini 4 Neon** as the lead / planning
-model in the Antigravity model picker (`Settings > Models > Orchestrator Settings`). Do **not**
-pin arbitrary hardcoded Gemini model IDs across worker roles. Let Orchestrator handle the
-planner/executor split automatically: Gemini 4 Neon owns intent, read-only investigation,
-architecture, concrete execution plans (with re-plan triggers), review, and final approval, while
-the Orchestrator execution model carries out bounded edits, builds, and tests from the plan and
-hands back on friction or scheduled review.
+### Gemini track (default when running Gemini models in Antigravity)
 
-When parallel work, isolated context, or workstreams warrant subagents (per `AGENTS.md`), use
-Antigravity's native subagent tools and native `Model` tier aliases:
+**Ceiling: Gemini 4 Neon (High).** Do not use `xhigh` (Extra) or Gemini 4 Carbon unless the user
+asks for it.
 
-| Role / Subagent | `Model` parameter | Assignments |
-| --- | --- | --- |
-| Lead supervisor | Active session (**Orchestrator** with **Gemini 4 Neon** lead) | Planning, delegation, integration, final verification, and mutating git. |
-| Read-only discovery (`research` built-in) | `flash` (or `flash_lite` for trivial high-volume lookups) | Broad multi-file read-only searches; read only its conclusion. |
-| Bounded worker (`define_subagent` with write tools) | `inherit` (default; uses Orchestrator / session routing) or `flash` for routine mechanical edits/commands | Features, tests, known-cause fixes, refactors, run-fix-rerun loops, and partitioned file edits. |
-| Heavy / critical worker | `pro` (or `inherit` when lead is Neon) | Unknown-cause debugging, concurrency, security, migrations, cross-cutting design, or retry after a lighter tier fails. |
-| Sub-supervisor (`define_subagent` with subagent tools) | `inherit` (or `pro`) | Owning a large disjoint workstream with its own workers (only when >3 briefs or a long fix loop). |
-| Browser / visual (`browser` built-in) | `inherit` (default) | Live UI inspection and interactive web workflows. |
+| Role / Agent | Model | Effort | Assignments |
+| --- | --- | --- | --- |
+| Lead supervisor (active session) | Gemini 4 Neon | `high` | Planning, delegation, integration, final verification, and mutating git. |
+| Sub-supervisor (`supervisor`) | Gemini 4 Neon | `high` | Owns one disjoint workstream with its own workers; verifies, integrates, returns one report. |
+| Light / discovery (`worker-light` / `research`) | Gemini 4 Neon | `low` | Read-only searches, named commands, log/test summaries, fully specified mechanical edits. |
+| Standard worker (`worker`) | Gemini 4 Neon | `medium` | Default. Bounded features, tests, known-cause fixes, refactors, docs, run-fix-rerun loops, first-pass review. |
+| Heavy / critical (`worker-heavy`) | Gemini 4 Neon | `high` | Unknown-cause debugging, design, concurrency, security, data/migration integrity, cross-cutting changes, adversarial review, or retry after a Medium failure. |
+| Browser / visual (`browser` built-in) | Gemini 4 Neon | `low` / `medium` | Live UI inspection (`low`) and multi-step interactive web workflows (`medium`). |
 
-**Dispatch.** Use Antigravity's native subagent tools (`invoke_subagent`, `define_subagent`,
-`send_message`, `manage_subagents`) and native `Model` tier values (`inherit`, `flash_lite`,
-`flash`, `pro`) — never arbitrary model strings and never Claude agent definitions
-(`agents/*.md`). Use `Workspace: "share"` (or `branch.mjs start --worktree`) for concurrent
-write subagents; keep `Workspace: "inherit"` for read-only or serial work. Do not start `/swarm`
-unprompted; use `run_workflow` only for programmatic fan-out or staged pipelines over many
-independent items.
+### Claude track (when running Claude models in Antigravity)
+
+**Ceiling: Claude Opus 5.5 (`xhigh`) for supervisors, Opus 5.5 (`high`) for heavy workers.**
+Never use Fable unless the user asks for it.
+
+| Role / Agent | Model | Effort | Assignments |
+| --- | --- | --- | --- |
+| Lead supervisor (active session) | Claude Opus 5.5 | `xhigh` | Planning, delegation, integration, final verification, and mutating git. |
+| Sub-supervisor (`supervisor`) | Claude Opus 5.5 | `xhigh` | Owns one disjoint workstream with its own workers (or Sonnet 5.5 `medium` for routine workstreams when scoped in the brief). |
+| Light / discovery (`worker-light` / `research`) | Claude Haiku 5.5 (fallback: Sonnet 5.5 `low`) | `low` | Read-only searches, named commands, log/test summaries, mechanical edits. |
+| Standard worker (`worker`) | Claude Sonnet 5.5 | `medium` | Default. Bounded features, tests, known-cause fixes, refactors, docs, run-fix-rerun loops, first-pass review. |
+| Heavy / critical (`worker-heavy`) | Claude Opus 5.5 | `high` | Unknown-cause debugging, design, concurrency, security, data/migration integrity, cross-cutting changes, adversarial review, or retry after a Sonnet failure. |
+| Browser / visual (`browser` built-in) | Claude Sonnet 5.5 | `low` / `medium` | Live UI inspection and interactive web workflows. |
+
+**Picking a difficulty tier.** Mechanical with exact instructions -> Light (`low` / Haiku).
+Bounded implementation needing judgement -> Standard (`medium` / Sonnet). Unknown cause, high
+stakes, or hard-to-detect failure -> Heavy (`high` / Opus `high`). Supervisors always run at the
+supervisor tier (Gemini 4 Neon `high` or Claude Opus 5.5 `xhigh`).
+
+**Dispatch.** Use Antigravity's installed subagent definitions (`supervisor`, `worker-light`,
+`worker`, `worker-heavy` in `$GEMINI_HOME/agents/`) and built-in `research` / `browser` via
+`invoke_subagent`. Never load Claude Code's agent files. State the active track, role, target
+model, and effort (`low` / `medium` / `high` / `xhigh`) in each brief and pass them through the
+runtime's model/effort controls whenever exposed (CLI flags like `--model gemini-4-neon --effort high`,
+agent definitions, or tool parameters). When `invoke_subagent` only exposes tier aliases
+(`inherit`, `flash_lite`, `flash`, `pro`) rather than direct effort overrides, pass `inherit` for
+`supervisor` / `worker` (or `flash` for lighter routine work), `flash` (or `flash_lite` for
+trivial lookups) for `worker-light` / `research`, and `pro` (or `inherit` when the lead is
+already at `high` / `xhigh`) for `worker-heavy`; never claim an effort override took effect if
+the tool did not expose one. Use `Workspace: "share"` (or `branch.mjs start --worktree`) for
+concurrent write subagents; keep `Workspace: "inherit"` for read-only or serial work. Do not
+start `/swarm` unprompted; use `run_workflow` only for programmatic fan-out or staged pipelines.
 
 **Escalation.** Fix a thin brief before retrying at the same tier. On a capability failure (wrong
-fix, missed cause, looping), escalate one tier (`flash_lite` -> `flash` -> `inherit` / `pro` ->
-lead Neon review) with the failed report attached. Never repeat an unchanged failed brief at the
-same tier. The lead verifies returned claims itself.
+fix, missed cause, looping), escalate one tier (`low` -> `medium` -> `high` on Gemini; Haiku /
+Sonnet `low` -> Sonnet `medium` -> Opus `high` on Claude) with the failed report attached. Never
+skip a tier and never repeat an unchanged failed brief at the same tier. The lead verifies
+returned claims itself.
 
-**Select the lead.** Choose **Orchestrator** with **Gemini 4 Neon** in Antigravity's model
-selector or `Settings > Models > Orchestrator Settings`. Installing instructions writes global
-rule files only and does not change the running model; runtime restrictions on delegation or
-model overrides always take precedence.
+**Select the lead.** Select **Gemini 4 Neon (High)** directly (or **Claude Opus 5.5 (`xhigh`)**
+on the Claude track) in Antigravity's model picker or CLI — do not select Orchestrator.
+Installing rules and subagent files does not change the running model; runtime restrictions on
+delegation or model overrides always take precedence.
 
 ## Runtime behavior
 
-- The lead is the current Antigravity session. In Orchestrator mode, the planning and execution
-  phases together act as the lead carrying out and verifying the lead's plan; only spawned
-  subagents are workers or sub-supervisors. Preserve shared roles, file ownership, 40-line
-  briefs, return contracts, independent verification by the lead, and lead-only automatic git.
-  Workers never commit and never spawn agents; sub-supervisors never commit or spawn other
-  supervisors.
-- Shared policy is followed through native Antigravity tools; `install.mjs --gemini` installs
-  global rule files only (no enforcement hooks, Claude skills, Claude agent definitions, or usage
-  telemetry) and preserves `config.json`, `mcp_config.json`, `plugins/`, and `projects/`.
-- Antigravity automatically discovers `AGENTS.md` and `GEMINI.md` at the workspace root (walking
-  up to the repository root) and globally in `$GEMINI_HOME` (default `~/.gemini/config/`).
-  Because Antigravity caps each individual rule file at 24,000 bytes (within a shared
-  20,000-token global/always-on rules budget), `install.mjs --gemini --apply` writes two
-  snapshots: `AGENTS.md` (shared policy) and `GEMINI.md` (this guide plus the global lesson index
-  with resolved paths). Re-run after source edits and start a new conversation.
+- The lead is the active Antigravity session. Sub-supervisors use `supervisor` and workers use
+  `worker-light`, `worker`, or `worker-heavy` (installed to `$GEMINI_HOME/agents/`). Worker
+  tool lists omit `invoke_subagent` so workers cannot spawn agents. Preserve shared roles, file
+  ownership, 40-line briefs, return contracts, independent verification by the lead, and
+  lead-only automatic git.
+- `install.mjs --gemini` installs global rule snapshots (`AGENTS.md`, `GEMINI.md`) and
+  Antigravity subagent definitions (`agents/*.md`) into `$GEMINI_HOME` (default
+  `~/.gemini/config/`), with no Claude hooks, Claude skills, or telemetry, and preserves
+  `config.json`, `mcp_config.json`, `plugins/`, `projects/`, and user-defined agents.
+- Antigravity automatically discovers `AGENTS.md`, `GEMINI.md`, and `agents/*.md` globally in
+  `$GEMINI_HOME` (and at workspace root / `.agents/`). Because Antigravity caps each individual
+  rule file at 24,000 bytes (within a shared 20,000-token rules budget),
+  `install.mjs --gemini --apply` writes two rule snapshots: `AGENTS.md` (shared policy) and
+  `GEMINI.md` (this guide plus the global lesson index with resolved paths). Re-run after source
+  edits and start a new conversation.
 - Read relevant lesson files explicitly through their resolved paths (Antigravity does not expand
-  Claude's `@file` imports). Read and update `docs/working/` handoffs and `Current State`
+  Claude Code's `@file` imports). Read and update `docs/working/` handoffs and `Current State`
   directly. Record reusable lessons under `<MeritPrompts>/lessons/`, regenerate indexes with
   `node <MeritPrompts>/install.mjs --index`, and re-run `node <MeritPrompts>/install.mjs --gemini --apply`.
   Keep machine-local memory out of git.
@@ -72,7 +93,8 @@ model overrides always take precedence.
 
 - Hooks are dependency-free Node ESM, export decision functions for tests, and fail open.
 - Validate with `npm test`; tests use throwaway homes and `MERIT_USAGE_LOG` paths.
-- After agent/skill edits run `node install.mjs --apply`; after shared/Gemini prompt edits run
-  `node install.mjs --gemini --apply` (and `--codex --apply` if Codex is configured).
+- After Claude agent/skill edits run `node install.mjs --apply`; after shared, Gemini prompt, or
+  `gemini-agents/` edits run `node install.mjs --gemini --apply` (and `--codex --apply` if Codex
+  is configured).
 - Merge with `node tools/branch.mjs finish --check "npm test"`; promote with
   `node tools/branch.mjs promote --check "npm test"`.

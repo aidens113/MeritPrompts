@@ -4,8 +4,8 @@
 //   node install.mjs            show what would change
 //   node install.mjs --apply    back up and apply
 //   node install.mjs --codex    preview Codex global guidance; add --apply to install
-//   node install.mjs --gemini   preview Gemini (Antigravity) global guidance; add --apply to install,
-//                               --check for drift and the 24,000-byte per-file cap
+//   node install.mjs --gemini   preview Gemini (Antigravity) global guidance and subagents; add
+//                               --apply to install, --check for drift, budgets, and 24,000-byte cap
 //   node install.mjs --check    line budgets, stale lesson indexes, and drift between this
 //                               repository and ~/.claude; exit 1 on any problem, writes nothing
 //   node install.mjs --index    regenerate lessons/*/INDEX.md from the lesson files, then exit
@@ -179,6 +179,9 @@ if (GEMINI) {
   ].join('\n\n');
   write(join(HOME, 'AGENTS.md'), agentsContent);
   write(join(HOME, 'GEMINI.md'), geminiContent);
+  for (const name of mdFiles(join(REPO, 'gemini-agents'))) {
+    write(join(HOME, 'agents', name), read(join(REPO, 'gemini-agents', name)));
+  }
   if (CHECK) {
     const problems = [];
     for (const [label, text] of [['AGENTS.md', agentsContent], ['GEMINI.md', geminiContent]]) {
@@ -187,8 +190,15 @@ if (GEMINI) {
         problems.push(`${label}: ${bytes} bytes exceeds the ${GEMINI_MAX_BYTES}-byte Antigravity per-file limit`);
       }
     }
+    for (const file of mdFiles(join(REPO, 'gemini-agents'))) {
+      const body = read(join(REPO, 'gemini-agents', file)).replace(/^---\n[\s\S]*?\n---\n?/, '');
+      const n = lineCount(body);
+      if (n > BUDGETS.agentBody) {
+        problems.push(`gemini-agents/${file} (body): ${n} lines exceeds the ${BUDGETS.agentBody}-line budget`);
+      }
+    }
     if (actions.filter((a) => !a.startsWith('back up ')).length) {
-      problems.push('Gemini instruction drift; run install.mjs --gemini --apply');
+      problems.push('Gemini instruction or agent drift; run install.mjs --gemini --apply');
     }
     if (problems.length) {
       for (const problem of problems) console.error(problem);
