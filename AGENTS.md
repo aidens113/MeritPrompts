@@ -4,6 +4,7 @@ These shared rules apply to every supported runtime. Read only the matching runt
 
 - **Claude Code:** [CLAUDE.md](CLAUDE.md) covers models, agents, hooks, imports, and local memory.
 - **Codex:** [CODEX.md](CODEX.md) covers available tools, instruction loading, and installation.
+- **Gemini (Antigravity):** [GEMINI.md](GEMINI.md) covers orchestration, subagents, instruction loading, and installation.
 
 Repository-specific rules and the current runtime's guide supplement this shared policy.
 Runtime approval and sandbox restrictions always apply.
