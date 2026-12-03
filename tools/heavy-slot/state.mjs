@@ -76,6 +76,9 @@ export async function withStateLock(root, action, { alive = processAlive, wait =
   }
 }
 
+/** A command not run for this long belongs to a worktree that is gone; it is learned again if it comes back. */
+const COMMAND_MEMORY_MS = 30 * 24 * 60 * 60_000;
+
 export class GateState {
   constructor(root) {
     this.root = root;
@@ -91,11 +94,11 @@ export class GateState {
   tickets() { return this.list(this.queueDir).sort((a, b) => a.sequence - b.sequence); }
   holders() { return this.list(this.holderDir); }
   history() { return readJson(path.join(this.root, 'history.json'), {}); }
-  enqueue(label, needBytes, profile, pid = process.pid) {
+  enqueue(label, needBytes, profile, pid = process.pid, command = undefined) {
     const metaPath = path.join(this.root, 'sequence.json');
     const sequence = readJson(metaPath, 0) + 1;
     atomicJson(metaPath, sequence);
-    const ticket = { id: randomUUID(), sequence, label, needBytes, profile, pid, queuedAt: Date.now() };
+    const ticket = { id: randomUUID(), sequence, label, needBytes, profile, command, pid, queuedAt: Date.now() };
     atomicJson(this.ticketPath(ticket.id), ticket);
     return ticket;
   }
@@ -106,8 +109,16 @@ export class GateState {
   }
   learn(holder) {
     const history = this.history();
-    const prior = history[holder.profile] ?? {};
-    history[holder.profile] = { peakBytes: Math.max(prior.peakBytes ?? 0, holder.peakBytes ?? 0), observations: (prior.observations ?? 0) + 1 };
+    const learned = (prior = {}) => ({ peakBytes: Math.max(prior.peakBytes ?? 0, holder.peakBytes ?? 0), observations: (prior.observations ?? 0) + 1 });
+    history[holder.profile] = learned(history[holder.profile]);
+    // A job that was never sampled has told nothing about its command.
+    if (holder.command && holder.peakBytes > 0) {
+      const now = Date.now();
+      const seen = Object.entries(history.commands ?? {}).filter(([, entry]) => now - entry.seenAt <= COMMAND_MEMORY_MS);
+      const commands = Object.fromEntries(seen);
+      commands[holder.command] = { ...learned(commands[holder.command]), seenAt: now };
+      history.commands = commands;
+    }
     atomicJson(path.join(this.root, 'history.json'), history);
   }
 }

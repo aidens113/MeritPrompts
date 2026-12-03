@@ -1,7 +1,7 @@
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { HeavyGate } from './scheduler.mjs';
-import { commandProfile } from './policy.mjs';
+import { commandIdentity, commandProfile } from './policy.mjs';
 import { childCommand } from './child-command.mjs';
 import { CONTAINMENT, launchOwnedProcess, requireContainment } from './owned-process.mjs';
 import { monitorHolder } from './monitor.mjs';
@@ -73,7 +73,7 @@ export async function runHeavySlot(argv = process.argv.slice(2), { stateDir = pr
   }
   if (command === 'run' && !executable.length) throw new Error('run requires a command after --.');
   requireContainment(platform);
-  const profile = command === 'run' ? commandProfile(executable) : { key: 'lease', needBytes: 2.5 * 2 ** 30 };
+  const profile = command === 'run' ? { ...commandProfile(executable), command: commandIdentity(executable, process.cwd()) } : { key: 'lease', needBytes: 2.5 * 2 ** 30 };
   let lastWait = 0;
   const holder = await gate.take(label, profile, { needBytes, kind: command === 'run' ? 'run' : 'lease', minutes, onWait: (reason) => {
     if (Date.now() - lastWait >= 60_000) { console.error(`[heavy-slot] ${label} waiting: ${reason}`); lastWait = Date.now(); }

@@ -6,10 +6,14 @@ State and learned peaks live in its `v2` directory, outside the repository.
 `status` reports holders, the queue, and physical and commit headroom.
 
 Admission is serialized and strictly FIFO, with at most two holders. Each job
-reserves the larger of its command profile and its observed peak plus 20%.
+reserves the larger of its declared need (or its command profile) and the peak
+this same command reached before in the same directory, plus 20%. A command
+seen for the first time with no declared need falls back to its profile's
+highest peak. Commands are remembered by digest, for 30 days after their last run.
 Profiles reserve 0.5 GiB for git, 1 for audits, 1.5 for tests, 2 for types,
 and 2.5 for builds or unknown commands. An explicit `--need-gb N` before `--`
-supplies the estimate; learned peaks still apply. One GiB of physical and
+supplies the estimate; this command's own learned peak still applies, and
+another command's never does. One GiB of physical and
 commit headroom is kept. Existing reservations are charged in full: sampled
 process footprints cannot safely be subtracted from separately sampled system
 headroom. This is conservative and may serialize jobs even with spare memory.

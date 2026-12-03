@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { admission, commandProfile, estimateNeed, HEAVY_POLL_MS } from '../tools/heavy-slot/policy.mjs';
+import { admission, commandIdentity, commandProfile, estimateNeed, HEAVY_POLL_MS } from '../tools/heavy-slot/policy.mjs';
 import { mkdtempSync, rmSync, writeFileSync, readFileSync, openSync, closeSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -53,6 +53,42 @@ test('profiles and observed peaks determine reservations, not a fixed free-RAM t
   assert.equal(commandProfile(['pnpm', 'build']).key, 'build');
   assert.equal(estimateNeed({ key: 'tests', needBytes: GB }, { tests: { peakBytes: 2 * GB } }), 2.4 * GB);
   assert.throws(() => estimateNeed(commandProfile(['git']), {}, -1));
+});
+test('a declared need is held against the same command only, never against another command of its kind', () => {
+  const small = { ...commandProfile(['node', 'small.mjs']), command: commandIdentity(['node', 'small.mjs'], 'C:/tree') };
+  const history = { unknown: { peakBytes: 14 * GB }, commands: { [commandIdentity(['node', 'large.mjs'], 'C:/tree')]: { peakBytes: 14 * GB } } };
+  assert.equal(estimateNeed(small, history, 2 * GB), 2 * GB);
+  assert.equal(estimateNeed(small, history), 14 * GB * 1.2);
+  const seen = { ...history, commands: { [small.command]: { peakBytes: 5 * GB } } };
+  assert.equal(estimateNeed(small, seen, 2 * GB), 6 * GB);
+  assert.equal(estimateNeed(small, seen), 6 * GB);
+  assert.equal(estimateNeed(small, seen, 8 * GB), 8 * GB);
+});
+test('the same words in another directory are another command', () => {
+  const argv = ['node', 'node_modules/typescript/bin/tsc'];
+  assert.notEqual(commandIdentity(argv, 'C:/tree/a'), commandIdentity(argv, 'C:/tree/b'));
+  assert.equal(commandIdentity(argv, 'C:/tree/a'), commandIdentity([...argv], 'C:/tree/a'));
+});
+test('a finished job teaches its own command and its kind, and an unsampled one teaches its command nothing', (t) => {
+  const { gate } = fixture(t);
+  const command = commandIdentity(['node', 'job.mjs'], 'C:/tree');
+  gate.state.learn({ profile: 'unknown', command, peakBytes: 3 * GB });
+  gate.state.learn({ profile: 'unknown', command, peakBytes: GB });
+  gate.state.learn({ profile: 'unknown', command: 'never-sampled' });
+  const history = gate.state.history();
+  assert.equal(history.unknown.observations, 3);
+  assert.equal(history.commands[command].peakBytes, 3 * GB);
+  assert.equal(history.commands[command].observations, 2);
+  assert.equal(history.commands['never-sampled'], undefined);
+});
+test('a command nobody ran for a month is forgotten', (t) => {
+  const { gate } = fixture(t);
+  gate.state.learn({ profile: 'unknown', command: 'old', peakBytes: GB });
+  const history = gate.state.history();
+  history.commands.old.seenAt = Date.now() - 31 * 24 * 60 * 60_000;
+  atomicJson(path.join(gate.state.root, 'history.json'), history);
+  gate.state.learn({ profile: 'unknown', command: 'new', peakBytes: GB });
+  assert.deepEqual(Object.keys(gate.state.history().commands), ['new']);
 });
 
 function fixture(t, options = {}) {

@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 const GIB = 2 ** 30;
 export const HEAVY_POLL_MS = 5000;
 
@@ -12,9 +14,19 @@ export function commandProfile(argv) {
   return { key: 'unknown', needBytes: 2.5 * GIB };
 }
 
+/** Which command a job is, in which directory. A digest, because command lines are never written to gate state. */
+export function commandIdentity(argv, cwd) {
+  return createHash('sha256').update(JSON.stringify([cwd, ...argv.map(String)])).digest('hex').slice(0, 24);
+}
+
+/**
+ * What this same command used before is known; a category's peak is one unrelated command's, so it stands in only
+ * where nothing better is known: no earlier run of this command and no declared need.
+ */
 export function estimateNeed(profile, history, declaredBytes) {
   if (declaredBytes !== undefined && (!Number.isFinite(declaredBytes) || declaredBytes <= 0)) throw new Error('need-gb must be a positive finite number');
-  const observed = history?.[profile.key]?.peakBytes ?? 0;
+  const own = history?.commands?.[profile.command]?.peakBytes;
+  const observed = own ?? (declaredBytes === undefined ? history?.[profile.key]?.peakBytes ?? 0 : 0);
   return Math.max(declaredBytes ?? profile.needBytes, observed * 1.2);
 }
 

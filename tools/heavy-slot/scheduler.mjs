@@ -48,7 +48,7 @@ export class HeavyGate {
     const ticket = await this.state.lock(() => {
       this.prune();
       if ([...this.state.tickets(), ...this.state.holders()].some((item) => item.label === label)) throw new Error(`A job named ${label} already holds or waits for a slot.`);
-      return this.state.enqueue(label, estimateNeed(profile, this.state.history(), needBytes), profile.key);
+      return this.state.enqueue(label, estimateNeed(profile, this.state.history(), needBytes), profile.key, process.pid, profile.command);
     });
     try {
       for (;;) {
