@@ -2,6 +2,35 @@
 
 ## Unreleased
 
+- The heavy-command gate holds a job to the memory its own command used before, in the same
+  directory, instead of the highest peak any command of its kind ever reached. A declared
+  `--need-gb` stands unless this same command used more. Two slots, FIFO order and the memory
+  floors are unchanged. Bumped package version to `0.5.1`.
+  Validation: `npm test` passed all 107 tests.
+
+- Switched Gemini (Antigravity) off Orchestrator to direct **Gemini 4 Neon (High)** for lead
+  and `supervisor` agents and **Gemini 4 Neon (`high` / `medium` / `low`)** for subagents by
+  difficulty (`worker-heavy`, `worker`, `worker-light` / `research`). Added an equivalent
+  Antigravity **Claude track** (**Claude Opus 5.5 `xhigh`** for supervisors, **Opus 5.5 `high`**
+  for heavy workers, **Sonnet 5.5 `medium`** for standard workers, and **Haiku 5.5** or
+  **Sonnet 5.5 `low`** for light/discovery work). Added `gemini-agents/*.md` definitions installed
+  to `$GEMINI_HOME/agents/` by `install.mjs --gemini --apply` (with 60-line body budget checks)
+  and bumped package version to `0.5.0`.
+  Validation: `npm test` passed all 103 tests; `npm pack --dry-run` confirmed `gemini-agents/*.md`
+  are packaged; `node install.mjs --gemini --apply` and `--check` passed against
+  `~/.gemini/config` (`AGENTS.md` 12,680 bytes, `GEMINI.md` 14,742 bytes, plus 4 `agents/*.md`).
+
+- Added Gemini (Antigravity) runtime support: `GEMINI.md`, `templates/GEMINI.md`, pointer in
+  `AGENTS.md` and `templates/AGENTS.md`, `new-project` scaffolding, README documentation, and
+  `install.mjs --gemini` (installing `AGENTS.md` and `GEMINI.md` into `$GEMINI_HOME` or
+  `~/.gemini/config` with 24,000-byte per-file cap enforcement, backups, config preservation,
+  and `--check` drift detection). Configured **Orchestrator** with **Gemini 4 Neon** as the
+  lead/planner model and native subagent tiers (`inherit`, `flash`, `flash_lite`, `pro`) rather
+  than hardcoded arbitrary Gemini model IDs. Bumped package version to `0.4.0`.
+  Validation: `npm test` passed all 103 tests; `npm pack --dry-run` confirmed `GEMINI.md` and
+  `templates/GEMINI.md` are packaged; `node install.mjs --gemini --apply` and `--check` passed
+  against `~/.gemini/config` (`AGENTS.md` 12,687 bytes, `GEMINI.md` 12,959 bytes).
+
 - Set the Codex ceiling to GPT-6.1 Sol Max. Lead and heavy work use Sol Max; escalation
   stays within Sol reasoning levels. Astra is prohibited for all roles and fallbacks.
   Validation: all 52 tests passed; installer assertions verify the Sol Max lead/heavy roles

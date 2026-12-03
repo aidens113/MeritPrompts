@@ -24,7 +24,7 @@ function fixture(t) {
   const repo = join(root, 'repo');
   const home = join(root, 'home');
   mkdirSync(home);
-  for (const part of ['install.mjs', 'AGENTS.md', 'CLAUDE.md', 'CODEX.md', 'agents', 'skills']) cpSync(join(REPO, part), join(repo, part), { recursive: true });
+  for (const part of ['install.mjs', 'AGENTS.md', 'CLAUDE.md', 'CODEX.md', 'GEMINI.md', 'agents', 'gemini-agents', 'skills']) cpSync(join(REPO, part), join(repo, part), { recursive: true });
   mkdirSync(join(repo, 'lessons', 'global'), { recursive: true });
   mkdirSync(join(repo, 'lessons', 'fam'), { recursive: true });
   writeFileSync(join(repo, 'lessons', 'global', 'b-second.md'), LESSON('b-second', 'global', 'Second lesson', 'What the second one says.'));
@@ -104,6 +104,101 @@ test('Codex install honors CODEX_HOME without creating Claude configuration', (t
   assert.deepEqual(readdirSync(home), ['AGENTS.md']);
 });
 
+test('Gemini install previews, backs up, preserves config, enforces 24 KB limit, checks drift and is idempotent', (t) => {
+  const { repo, home, run } = fixture(t);
+  assert.equal(run('--index').status, 0);
+  writeFileSync(join(home, 'AGENTS.md'), 'old agents\n');
+  writeFileSync(join(home, 'GEMINI.md'), 'old gemini\n');
+  mkdirSync(join(home, 'agents'), { recursive: true });
+  writeFileSync(join(home, 'agents', 'worker.md'), 'old gemini worker\n');
+  writeFileSync(join(home, 'agents', 'mine.md'), 'user custom agent\n');
+  writeFileSync(join(home, 'config.json'), '{"plugins":{}}\n');
+  writeFileSync(join(home, 'mcp_config.json'), '{}\n');
+  mkdirSync(join(home, 'plugins', 'demo'), { recursive: true });
+  writeFileSync(join(home, 'plugins', 'demo', 'plugin.json'), '{"name":"demo"}\n');
+  const before = readdirSync(home).sort();
+  const dry = run('--gemini');
+  assert.equal(dry.status, 0, dry.stderr);
+  assert.deepEqual(readdirSync(home).sort(), before);
+  assert.equal(readFileSync(join(home, 'AGENTS.md'), 'utf8'), 'old agents\n');
+  assert.equal(readFileSync(join(home, 'GEMINI.md'), 'utf8'), 'old gemini\n');
+  assert.equal(readFileSync(join(home, 'agents', 'worker.md'), 'utf8'), 'old gemini worker\n');
+  assert.ok(!existsSync(join(home, 'backups')), 'dry run creates no backups directory');
+  assert.equal(run('--gemini', '--check', '--apply').status, 1);
+  assert.equal(readFileSync(join(home, 'GEMINI.md'), 'utf8'), 'old gemini\n');
+  const applied = run('--gemini', '--apply');
+  assert.equal(applied.status, 0, applied.stderr);
+  const installedAgents = readFileSync(join(home, 'AGENTS.md'), 'utf8');
+  const installedGemini = readFileSync(join(home, 'GEMINI.md'), 'utf8');
+  const repoPosix = repo.replace(/\\/g, '/');
+  assert.ok(installedAgents.includes(`${repoPosix}/GEMINI.md`));
+  assert.match(installedAgents, /tools\/branch\.mjs/);
+  assert.doesNotMatch(installedAgents, /Opus|Sonnet|Haiku|Fable|gpt-6\.1-sol|gpt-6-luna|gpt-6\.1-terra|gpt-6-astra/,
+    'Gemini AGENTS.md must not inherit Claude or Codex model routing');
+  assert.ok(installedGemini.includes(readFileSync(join(repo, 'GEMINI.md'), 'utf8').replace(/\r\n/g, '\n')));
+  assert.match(installedGemini, /First lesson/);
+  assert.ok(installedGemini.includes(`${repoPosix}/lessons/global/a-first.md`));
+  assert.match(installedGemini, /Do not use Orchestrator mode/);
+  assert.match(installedGemini, /Gemini 4 Neon/);
+  assert.match(installedGemini, /`high`/);
+  assert.match(installedGemini, /`medium`/);
+  assert.match(installedGemini, /`low`/);
+  assert.match(installedGemini, /Claude Opus 5\.5/);
+  assert.match(installedGemini, /`xhigh`/);
+  assert.match(installedGemini, /Claude Sonnet 5\.5/);
+  assert.match(installedGemini, /Claude Haiku 5\.5/);
+  assert.doesNotMatch(installedGemini, /~\/\.claude|model: "haiku"|gpt-6\.1-sol|gpt-6-luna|gpt-6\.1-terra|gpt-6-astra/,
+    'Gemini guidance must not inherit Claude Code hook paths or Codex model routing');
+  assert.ok(Buffer.byteLength(installedAgents, 'utf8') <= 24000, 'installed AGENTS.md must fit within 24,000 bytes');
+  assert.ok(Buffer.byteLength(installedGemini, 'utf8') <= 24000, 'installed GEMINI.md must fit within 24,000 bytes');
+  for (const agentFile of ['supervisor.md', 'worker-light.md', 'worker.md', 'worker-heavy.md']) {
+    const content = readFileSync(join(home, 'agents', agentFile), 'utf8');
+    assert.match(content, /^subagent: true$/m);
+    assert.match(content, /^mainAgent: false$/m);
+    assert.match(content, /^tools:/m);
+    if (agentFile === 'supervisor.md') assert.match(content, /invoke_subagent/);
+    else assert.doesNotMatch(content, /invoke_subagent/);
+  }
+  assert.equal(readFileSync(join(home, 'agents', 'mine.md'), 'utf8'), 'user custom agent\n');
+  assert.equal(readFileSync(join(home, 'config.json'), 'utf8'), '{"plugins":{}}\n');
+  assert.equal(readFileSync(join(home, 'mcp_config.json'), 'utf8'), '{}\n');
+  assert.equal(readFileSync(join(home, 'plugins', 'demo', 'plugin.json'), 'utf8'), '{"name":"demo"}\n');
+  assert.ok(!existsSync(join(home, 'settings.json')));
+  const backups = readdirSync(join(home, 'backups')).sort();
+  assert.equal(backups.length, 3);
+  assert.match(run('--gemini', '--apply').stdout, /nothing to change/);
+  assert.equal(run('--gemini', '--check').status, 0);
+  writeFileSync(join(home, 'agents', 'worker.md'), 'edited by hand\n');
+  assert.equal(run('--gemini', '--check').status, 1);
+  assert.equal(run('--gemini', '--apply').status, 0);
+  writeFileSync(join(repo, 'gemini-agents', 'worker.md'), '---\nname: worker\n---\n\n' + 'line\n'.repeat(70));
+  const overBudgetAgent = run('--gemini', '--check');
+  assert.equal(overBudgetAgent.status, 1);
+  assert.match(overBudgetAgent.stderr, /60-line budget/);
+  writeFileSync(join(repo, 'GEMINI.md'), 'x'.repeat(25000) + '\n');
+  const overLimit = run('--gemini', '--check');
+  assert.equal(overLimit.status, 1);
+  assert.match(overLimit.stderr, /24000-byte/);
+});
+
+test('Gemini install honors GEMINI_HOME without creating Claude or Codex files', (t) => {
+  const { repo, home, run } = fixture(t);
+  assert.equal(run('--index').status, 0);
+  const result = spawnSync(process.execPath, [join(repo, 'install.mjs'), '--gemini', '--apply'], {
+    encoding: 'utf8', env: { ...process.env, GEMINI_HOME: home },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(readdirSync(home).sort(), ['AGENTS.md', 'GEMINI.md', 'agents']);
+  assert.deepEqual(readdirSync(join(home, 'agents')).sort(), ['supervisor.md', 'worker-heavy.md', 'worker-light.md', 'worker.md']);
+});
+
+test('install rejects combining --codex and --gemini', (t) => {
+  const { run } = fixture(t);
+  const r = run('--codex', '--gemini');
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /cannot be combined/);
+});
+
 test('--index keeps an existing index heading and intro and replaces only the entries', (t) => {
   const { repo, run } = fixture(t);
   const index = join(repo, 'lessons', 'fam', 'INDEX.md');
@@ -123,7 +218,9 @@ test('shared policy contains runtime pointers without runtime configuration', ()
   const shared = readFileSync(join(REPO, 'AGENTS.md'), 'utf8');
   assert.match(shared, /\[CLAUDE.md\]\(CLAUDE.md\)/);
   assert.match(shared, /\[CODEX.md\]\(CODEX.md\)/);
+  assert.match(shared, /\[GEMINI.md\]\(GEMINI.md\)/);
   assert.doesNotMatch(shared, /Opus|Sonnet|Haiku|Fable|Explore|~\/\.claude|\*\*\(hook|\/(?:resume|handoff|clear|lesson)\b/);
+  assert.doesNotMatch(shared, /Neon|Hydrogen|Carbon|flash_lite/);
 });
 
 test('--check passes after --apply and an index refresh, and writes nothing', (t) => {

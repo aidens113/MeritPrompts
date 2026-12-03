@@ -1,32 +1,32 @@
 # MeritPrompts
 
-Shared working rules for **Claude Code and Codex**: supervisor/worker roles, scoped delegation,
-working documents, reusable lessons, validation, and automatic git management. Each runtime
-has its own guide, model routing, and installation path.
+Shared working rules for **Claude Code, Codex, and Gemini (Antigravity)**: supervisor/worker
+roles, scoped delegation, working documents, reusable lessons, validation, and automatic git
+management. Each runtime has its own guide, model routing, and installation path.
 
 ## Runtime support
 
-| Capability | Claude Code | Codex |
-| --- | --- | --- |
-| Shared policy | [AGENTS.md](AGENTS.md) | [AGENTS.md](AGENTS.md) |
-| Runtime guide | [CLAUDE.md](CLAUDE.md) | [CODEX.md](CODEX.md) |
-| Global instructions | Imports shared policy, Claude guide, and lessons through `~/.claude/CLAUDE.md` | Snapshot of shared policy, Codex guide, and lessons in `$CODEX_HOME/AGENTS.md` (default `~/.codex`) |
-| Worker setup | Installed agent definitions pin Claude models and effort | Routing instructions use available Codex agent controls; no worker definitions installed |
-| Enforcement | Hooks for model routing, hierarchy, reports, and git | Shared policy followed through Codex tools; no enforcement hooks installed |
-| Handoffs and lessons | `/resume`, `/handoff`, `/lesson`, `/new-project` skills | Read and update working documents and lessons directly |
-| Telemetry | Subagent token ledger and instruction-file metrics | No telemetry installed |
-| Shared tools | Branch management, publishing, working-document audit | Same tools |
+| Capability | Claude Code | Codex | Gemini (Antigravity) |
+| --- | --- | --- | --- |
+| Shared policy | [AGENTS.md](AGENTS.md) | [AGENTS.md](AGENTS.md) | [AGENTS.md](AGENTS.md) |
+| Runtime guide | [CLAUDE.md](CLAUDE.md) | [CODEX.md](CODEX.md) | [GEMINI.md](GEMINI.md) |
+| Global instructions | Imports shared policy, Claude guide, and lessons through `~/.claude/CLAUDE.md` | Snapshot of shared policy, Codex guide, and lessons in `$CODEX_HOME/AGENTS.md` (default `~/.codex`) | Two snapshots in `$GEMINI_HOME` (default `~/.gemini/config`): `AGENTS.md` (shared policy) and `GEMINI.md` (Gemini guide + global lessons), each under the 24,000-byte per-file cap |
+| Worker setup | Installed agent definitions pin Claude models and effort | Routing instructions use available Codex agent controls; no worker definitions installed | Installed Antigravity subagents in `$GEMINI_HOME/agents/*.md` (`supervisor`, `worker-light`, `worker`, `worker-heavy`); direct model/effort tiers (no Orchestrator) |
+| Enforcement | Hooks for model routing, hierarchy, reports, and git | Shared policy followed through Codex tools; no enforcement hooks installed | Shared policy followed through native Antigravity tools and subagent tool allowlists; no Claude hooks installed |
+| Handoffs and lessons | `/resume`, `/handoff`, `/lesson`, `/new-project` skills | Read and update working documents and lessons directly | Read and update working documents and lessons directly |
+| Telemetry | Subagent token ledger and instruction-file metrics | No telemetry installed | No telemetry installed |
+| Shared tools | Branch management, publishing, working-document audit | Same tools | Same tools |
 
 ## Model routing
 
-| Responsibility | Claude Code | Codex |
-| --- | --- | --- |
-| Lead supervisor | Opus 5.5 | `gpt-6.1-sol` / Max |
-| Sub-supervisor | Opus 5.5; Sonnet 5.5 for routine workstreams | `gpt-6.1-sol` / High |
-| Discovery and mechanical work | Explore with Haiku; worker-light on Haiku 5.5 | `gpt-6-luna` / High |
-| Implementation and tests | worker on Sonnet 5.5 / Medium | `gpt-6.1-sol` / Medium |
-| Difficult debugging and critical review | worker-heavy on Opus 5.5 / High | `gpt-6.1-sol` / Max |
-| Visual inspection and writing | Assign the appropriate Claude worker tier | `gpt-6.1-terra` / Medium |
+| Responsibility | Claude Code | Codex | Gemini (Antigravity) |
+| --- | --- | --- | --- |
+| Lead supervisor | Opus 5.5 | `gpt-6.1-sol` / Max | **Gemini 4 Neon** / High (Claude track: **Opus 5.5** / `xhigh`) |
+| Sub-supervisor | Opus 5.5; Sonnet 5.5 for routine workstreams | `gpt-6.1-sol` / High | **Gemini 4 Neon** / High (Claude track: **Opus 5.5** / `xhigh`) |
+| Discovery and mechanical work | Explore with Haiku; worker-light on Haiku 5.5 | `gpt-6-luna` / High | **Gemini 4 Neon** / Low (Claude track: **Haiku 5.5** or **Sonnet 5.5** / `low`) |
+| Implementation and tests | worker on Sonnet 5.5 / Medium | `gpt-6.1-sol` / Medium | **Gemini 4 Neon** / Medium (Claude track: **Sonnet 5.5** / `medium`) |
+| Difficult debugging and critical review | worker-heavy on Opus 5.5 / High | `gpt-6.1-sol` / Max | **Gemini 4 Neon** / High (Claude track: **Opus 5.5** / `high`) |
+| Visual inspection and writing | Assign the appropriate Claude worker tier | `gpt-6.1-terra` / Medium | **Gemini 4 Neon** / Low–Medium (Claude track: **Sonnet 5.5** / `low`–`medium`) |
 
 **Codex ceiling: GPT-6.1 Sol Max. Astra is prohibited for every role, fallback, and review.**
 Runtime guides contain escalation and availability rules. Explicit user selections and runtime
@@ -41,31 +41,34 @@ integrating the work. Use sub-supervisors only for workstreams large enough to n
 
 In projects with `docs/working/`, read the handoff and relevant `Current State` before work,
 record decisions and observed checks, and update the handoff when finished. Claude skills
-assist this lifecycle; Codex performs the same document work directly.
+assist this lifecycle; Codex and Gemini perform the same document work directly.
 
 ## Contents
 
 AGENTS.md contains runtime-neutral policy. [CLAUDE.md](CLAUDE.md) owns Claude model routing,
 hooks, imports, commands, and memory paths; [CODEX.md](CODEX.md) owns Codex configuration and
-instruction loading. The Claude installer imports shared policy plus CLAUDE.md; the Codex
-snapshot includes shared policy plus CODEX.md, with no Claude model-routing instructions.
-The model guides remain separate; shared policy does not embed either runtime's configuration.
+instruction loading; [GEMINI.md](GEMINI.md) owns Antigravity's Gemini (Neon High/Medium/Low)
+and Claude (Opus `xhigh`/High, Sonnet Medium, Haiku/Sonnet Low) tracks, native subagent rules,
+and global rule layout. Each installer loads only its matching runtime guide, with no
+cross-runtime leakage.
 
 | Path | What it is |
 | --- | --- |
-| [AGENTS.md](AGENTS.md) | Shared roles, workflow, delegation, memory, validation, and git policy for both runtimes. |
+| [AGENTS.md](AGENTS.md) | Shared roles, workflow, delegation, memory, validation, and git policy for all runtimes. |
 | [CLAUDE.md](CLAUDE.md) | Claude models, agents, hooks, imports, commands, and local memory. |
 | [CODEX.md](CODEX.md) | Codex runtime adaptations, referenced explicitly by AGENTS.md and included in the Codex install. |
+| [GEMINI.md](GEMINI.md) | Antigravity direct Gemini/Claude routing, native subagents, and global rule installation. |
 | [agents/](agents/) | Claude `supervisor`, `worker-light`, `worker`, `worker-heavy` definitions with pinned models and effort. |
+| [gemini-agents/](gemini-agents/) | Antigravity `supervisor`, `worker-light`, `worker`, `worker-heavy` definitions installed to `$GEMINI_HOME/agents/`. |
 | [hooks/](hooks/) | Claude enforcement and telemetry hooks (below). |
 | [skills/](skills/) | Claude `/resume`, `/handoff`, `/lesson`, `/new-project` skills with this checkout's path filled in. |
-| [templates/](templates/) | Project `AGENTS.md`, `CLAUDE.md`, `CODEX.md`, briefs, reports, and working-document scaffolding. |
-| [lessons/](lessons/) | Shared global and family lessons; Claude imports indexes and Codex reads relevant lesson files explicitly. |
+| [templates/](templates/) | Project `AGENTS.md`, `CLAUDE.md`, `CODEX.md`, `GEMINI.md`, briefs, reports, and working-document scaffolding. |
+| [lessons/](lessons/) | Shared global and family lessons; Claude imports indexes and Codex/Gemini read relevant lesson files explicitly. |
 | [tools/branch.mjs](tools/branch.mjs) | Automatic branch management: records each branch's parent, merges finished work back with checks, promotes `dev` to `main`. |
 | [tools/usage-report.mjs](tools/usage-report.mjs) | Claude subagent token totals by actual model. |
 | [tools/working-docs-audit.mjs](tools/working-docs-audit.mjs) | Audits and regenerates `docs/working/` in repositories without a structure audit of their own (`--update` rewrites the index). |
-| [install.mjs](install.mjs) | Installs Claude configuration or a Codex snapshot with `--codex`; checks drift and regenerates lesson indexes. |
-| [tests/](tests/) | Claude hooks, both installers, git/release tools, and document audits using throwaway fixtures. |
+| [install.mjs](install.mjs) | Installs Claude configuration, a Codex snapshot (`--codex`), or Gemini snapshots (`--gemini`); checks drift and regenerates lesson indexes. |
+| [tests/](tests/) | Claude hooks, all installers, git/release tools, and document audits using throwaway fixtures. |
 
 ## Claude Code hooks and settings
 
@@ -91,7 +94,7 @@ Settings the installer applies alongside the hooks:
 - `modelSettings["claude-sonnet-5-5"].effortLevel = "medium"`, so Sonnet subagents do not inherit
   the global `xhigh`. Haiku and Opus keep their own settings (`worker-heavy` and `supervisor` set `high`).
 
-## Git management for both runtimes
+## Git management for all runtimes
 
 Git is automatic by default (see [AGENTS.md](AGENTS.md#git-management-automatic)). `main` is
 stable, `dev` is integration, and each work branch records its parent in
@@ -166,6 +169,23 @@ The routing table is guidance for dispatch through available agent controls. Ins
 not register worker agents or switch the running lead model. Select GPT-6.1 Sol and Max effort
 in the CLI, app, or IDE before starting work.
 
+### Gemini (Antigravity)
+
+```bash
+node install.mjs --gemini          # preview Gemini global rule snapshots and subagents
+node install.mjs --gemini --apply  # back up and install into GEMINI_HOME or ~/.gemini/config
+node install.mjs --gemini --check  # check drift, 60-line agent budgets, and 24,000-byte rule cap
+```
+
+Antigravity caps each individual rule file at 24,000 bytes, so Gemini installation writes two
+standalone always-on global rule files into `$GEMINI_HOME` (default `~/.gemini/config`):
+`AGENTS.md` (shared policy) and `GEMINI.md` (the Gemini guide plus the global lesson index with
+resolved paths), plus Antigravity subagent definitions in `agents/` (`supervisor.md`,
+`worker-light.md`, `worker.md`, `worker-heavy.md`). It preserves `config.json`, `mcp_config.json`,
+`plugins/`, `projects/`, and user-defined agents. Re-run after source edits and start a new
+conversation. Select **Gemini 4 Neon (High)** directly (or **Claude Opus 5.5 (`xhigh`)** on the
+Claude track) in Antigravity's model picker — do not use Orchestrator mode.
+
 ### Shared maintenance
 
 Refresh lesson indexes after editing lesson files:
@@ -178,8 +198,9 @@ The repository and npm CLI are now named `MeritPrompts` / `meritprompts` (previo
 `MeritClaude` / `meritclaude`). The remote is `https://github.com/aidens113/MeritPrompts.git`.
 Existing local checkout directories can keep their names; installation uses the actual path.
 This version's npm publication is blocked by registry authentication; use the checkout commands
-above until it is published. The packaged CLI forwards `meritprompts install --codex --apply`
-for Codex and `meritprompts install --apply` for Claude Code.
+above until it is published. The packaged CLI forwards `meritprompts install --gemini --apply`
+for Gemini, `meritprompts install --codex --apply` for Codex, and `meritprompts install --apply`
+for Claude Code.
 
 ## Verify
 
@@ -204,11 +225,18 @@ policy and Codex guide. Confirm GPT-6.1 Sol at Max through the client's model co
 actual worker selection through the runtime when delegation is available; the Claude usage
 report does not measure Codex sessions.
 
+For Gemini (Antigravity), run `node install.mjs --gemini --check`, start a new conversation,
+confirm **Gemini 4 Neon (High)** (or **Claude Opus 5.5 (`xhigh`)** on the Claude track) is
+selected directly (not Orchestrator), and verify the global rule files and `agents/*.md`
+subagents load cleanly.
+
 ## Known limits
 
-- Codex support provides instructions and shared tools; it does not install Claude hooks,
-  telemetry, slash skills, or agent definitions into Codex.
-- Codex instructions are copied snapshots; Claude instruction imports point to this checkout.
+- Codex provides instructions and shared tools only; Gemini installs rule snapshots and
+  Antigravity subagents (`agents/*.md`). Neither installs Claude hooks, telemetry, or Claude
+  slash skills.
+- Codex and Gemini instructions are copied snapshots; Claude instruction imports point to this
+  checkout.
 
 - Claude hook inputs carry no model field, so the usage ledger reads the subagent's transcript.
   Input and cache tokens are exact. Transcripts record output tokens only when streaming
