@@ -25,7 +25,7 @@ asks for it.
 ### Claude track (when running Claude models in Antigravity)
 
 **Ceiling: Claude Opus 5.5 (`xhigh`) for supervisors, Opus 5.5 (`high`) for heavy workers.**
-Never use Fable unless the user asks for it.
+Never use Fable, for any role, fallback, or review.
 
 | Role / Agent | Model | Effort | Assignments |
 | --- | --- | --- | --- |

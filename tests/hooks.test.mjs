@@ -74,8 +74,8 @@ test('agent-guard: routing and hierarchy', () => {
   assert.equal(agent({ subagent_type: 'worker-light' }, 'supervisor'), 'allow');
   assert.equal(agent({ subagent_type: 'supervisor' }, 'supervisor'), 'deny');
   assert.equal(agent({ subagent_type: 'worker' }, 'worker'), 'deny');
-  assert.equal(agent({ subagent_type: 'worker-heavy', model: 'fable' }), 'ask');
-  assert.equal(agent({ subagent_type: 'general-purpose', model: 'claude-fable-5-1' }), 'ask');
+  assert.equal(agent({ subagent_type: 'worker-heavy', model: 'fable' }), 'deny');
+  assert.equal(agent({ subagent_type: 'general-purpose', model: 'claude-fable-5-1' }), 'deny');
   assert.equal(agent({ subagent_type: 'claude-code-guide' }), 'allow', 'agents with their own definition pass');
 });
 

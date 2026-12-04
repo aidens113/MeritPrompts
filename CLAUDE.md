@@ -19,7 +19,7 @@ Read AGENTS.md for shared policy. This guide applies only to Claude Code.
 ## Model Routing
 
 Delegate each piece of work to the cheapest model that will reliably finish it. Opus 5.5 is the
-ceiling. Never use Fable unless the user asks for it **(hook: asks the user)**. Set the model on
+ceiling. Never use Fable, for any role, fallback, or review **(hook: refuses it)**. Set the model on
 every Agent call through a tiered agent or the `model` parameter; built-in agents called without
 one are refused **(hook)**.
 

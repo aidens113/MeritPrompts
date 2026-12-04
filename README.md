@@ -77,7 +77,7 @@ These hooks and settings apply only to Claude Code.
 | Hook | Event | Does |
 | --- | --- | --- |
 | [git-guard](hooks/git-guard.mjs) | PreToolUse `Bash\|PowerShell` | Subagents may run only read-only git and `branch.mjs status`, and never `gh pr create`/`merge`; git quoted inside a heredoc body is text unless the body is fed to a shell. Everyone: `--no-verify` denied; force-push, remote deletes, and `filter-repo`/`filter-branch` ask the user. |
-| [agent-guard](hooks/agent-guard.mjs) | PreToolUse `Agent\|Task` | Denies built-in agents (`Explore`, `Plan`, `general-purpose`, `claude`) called without `model`; asks before any Fable use; denies a supervisor spawning a supervisor and workers spawning anything. |
+| [agent-guard](hooks/agent-guard.mjs) | PreToolUse `Agent\|Task` | Denies built-in agents (`Explore`, `Plan`, `general-purpose`, `claude`) called without `model`; denies any Fable use; denies a supervisor spawning a supervisor and workers spawning anything. |
 | [report-guard](hooks/report-guard.mjs) | SubagentStop | Sends a worker or supervisor back once if its final message lacks the return contract or its `Report:` names no existing file (`inline` is accepted). Never loops. |
 | [usage-ledger](hooks/usage-ledger.mjs) | SubagentStop | Appends agent type, spawn depth, models used, and tokens per model to `~/.claude/merit/usage.ndjson`. |
 | [git-checkpoint](hooks/git-checkpoint.mjs) | SessionStart, Stop | Adds a one-line git summary at session start. Sends the lead back once when a turn ends with new uncommitted or unpushed work, asking for `/handoff` too when working documents changed; offers `/clear` after a handoff. One Stop yields at most one send-back or note. Ignores changes that predate the session. |

@@ -1,6 +1,6 @@
 // PreToolUse (Agent|Task). Enforces AGENTS.md model routing and the supervisor hierarchy:
 // - Built-in agents with no model of their own must be called with an explicit `model`.
-// - Fable (by parameter or by agent definition) asks the user first.
+// - Fable (by parameter or by agent definition) is refused: the user wants it used nowhere.
 // - A `supervisor` may not spawn another `supervisor`; workers may not spawn anything.
 import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -33,7 +33,7 @@ export function evaluate(input) {
     return ['deny', 'A sub-supervisor never spawns another supervisor. Dispatch worker-light, worker, or worker-heavy agents, or ask the lead to split the workstream.'];
   }
   if (model.includes('fable') || (!model && /fable/i.test(definedModel(type, input.cwd) ?? ''))) {
-    return ['ask', 'Fable is used only when the user asks for it (AGENTS.md). Approve only if the user requested Fable for this task.'];
+    return ['deny', 'Fable is never used (CLAUDE.md, Model Routing). Call the agent on haiku, sonnet, or opus, or use a tiered agent: worker-light, worker, worker-heavy, supervisor.'];
   }
   if (!model && INHERITS_MODEL.has(type)) {
     const hint = type === 'Explore' ? 'model: "haiku"' : 'model: "haiku" | "sonnet" | "opus"';
