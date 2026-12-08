@@ -19,15 +19,31 @@ export function commandIdentity(argv, cwd) {
   return createHash('sha256').update(JSON.stringify([cwd, ...argv.map(String)])).digest('hex').slice(0, 24);
 }
 
+const TYPICAL_WINDOW_MS = 7 * 24 * 60 * 60_000;
+const TYPICAL_MIN_COMMANDS = 5;
+const GROWTH = 1.2;
+
+/** The 90th percentile of the peaks of distinct recent commands of one category, or undefined with too few keyed ones. */
+function typicalPeak(history, key, now) {
+  const peaks = Object.values(history?.commands ?? {})
+    .filter((entry) => entry?.key === key && entry.peakBytes > 0 && now - entry.seenAt <= TYPICAL_WINDOW_MS)
+    .map((entry) => entry.peakBytes)
+    .sort((a, b) => a - b);
+  if (peaks.length < TYPICAL_MIN_COMMANDS) return undefined;
+  return peaks[Math.ceil(0.9 * peaks.length) - 1];
+}
+
 /**
- * What this same command used before is known; a category's peak is one unrelated command's, so it stands in only
- * where nothing better is known: no earlier run of this command and no declared need.
+ * What this same command used before is known and stands first. Otherwise a declared need stands. A command never seen
+ * is estimated from its category's typical command (90th percentile of recent distinct commands), never the category's
+ * maximum: one outlier must not reserve the whole machine for every new command. Admission charges a holder that
+ * outgrows its estimate at its live peak, so an underestimate cannot hide.
  */
-export function estimateNeed(profile, history, declaredBytes) {
+export function estimateNeed(profile, history, declaredBytes, now = Date.now()) {
   if (declaredBytes !== undefined && (!Number.isFinite(declaredBytes) || declaredBytes <= 0)) throw new Error('need-gb must be a positive finite number');
   const own = history?.commands?.[profile.command]?.peakBytes;
-  const observed = own ?? (declaredBytes === undefined ? history?.[profile.key]?.peakBytes ?? 0 : 0);
-  return Math.max(declaredBytes ?? profile.needBytes, observed * 1.2);
+  const observed = own ?? (declaredBytes === undefined ? typicalPeak(history, profile.key, now) ?? 0 : 0);
+  return Math.max(declaredBytes ?? profile.needBytes, observed * GROWTH);
 }
 
 /** The oldest live ticket is the only candidate, even when two slots are empty. */
@@ -43,7 +59,8 @@ export function admission({ ticket, queue, holders, memory, needBytes, reserveBy
   // not necessarily resident RAM. Keep an immediate physical floor for responsiveness,
   // but reserve job peaks against commit so configured pagefile capacity is usable.
   // Retain full active reservations: sampled footprints cannot credit capacity.
-  const commitPending = holders.reduce((total, holder) => total + holder.needBytes, 0);
+  // A holder that outgrew its reservation is charged at its observed peak; reservations never shrink below needBytes.
+  const commitPending = holders.reduce((total, holder) => total + Math.max(holder.needBytes, (holder.peakBytes ?? 0) * GROWTH), 0);
   if (memory.physicalAvailableBytes < reserveBytes) return { allowed: false, reason: 'insufficient physical headroom for the system reserve' };
   if (memory.commitAvailableBytes < reserveBytes + commitPending + needBytes) return { allowed: false, reason: 'insufficient system commit headroom for the reserved peak' };
   return { allowed: true, reason: 'peak reservation fits commit headroom and physical reserve is available' };

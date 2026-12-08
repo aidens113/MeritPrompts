@@ -116,7 +116,7 @@ export class GateState {
       const now = Date.now();
       const seen = Object.entries(history.commands ?? {}).filter(([, entry]) => now - entry.seenAt <= COMMAND_MEMORY_MS);
       const commands = Object.fromEntries(seen);
-      commands[holder.command] = { ...learned(commands[holder.command]), seenAt: now };
+      commands[holder.command] = { ...learned(commands[holder.command]), key: holder.profile, seenAt: now };
       history.commands = commands;
     }
     atomicJson(path.join(this.root, 'history.json'), history);

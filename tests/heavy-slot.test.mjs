@@ -51,18 +51,58 @@ test('two holders cannot be bypassed by a small job', () => {
 test('profiles and observed peaks determine reservations, not a fixed free-RAM threshold', () => {
   assert.equal(commandProfile(['git', 'push']).key, 'git');
   assert.equal(commandProfile(['pnpm', 'build']).key, 'build');
-  assert.equal(estimateNeed({ key: 'tests', needBytes: GB }, { tests: { peakBytes: 2 * GB } }), 2.4 * GB);
+  assert.equal(estimateNeed({ key: 'tests', needBytes: GB }, { tests: { peakBytes: 2 * GB } }), GB);
   assert.throws(() => estimateNeed(commandProfile(['git']), {}, -1));
 });
 test('a declared need is held against the same command only, never against another command of its kind', () => {
   const small = { ...commandProfile(['node', 'small.mjs']), command: commandIdentity(['node', 'small.mjs'], 'C:/tree') };
   const history = { unknown: { peakBytes: 14 * GB }, commands: { [commandIdentity(['node', 'large.mjs'], 'C:/tree')]: { peakBytes: 14 * GB } } };
   assert.equal(estimateNeed(small, history, 2 * GB), 2 * GB);
-  assert.equal(estimateNeed(small, history), 14 * GB * 1.2);
+  assert.equal(estimateNeed(small, history), 2.5 * GB);
   const seen = { ...history, commands: { [small.command]: { peakBytes: 5 * GB } } };
   assert.equal(estimateNeed(small, seen, 2 * GB), 6 * GB);
   assert.equal(estimateNeed(small, seen), 6 * GB);
   assert.equal(estimateNeed(small, seen, 8 * GB), 8 * GB);
+});
+test('an unseen command is estimated from its category typical value, not its maximum', () => {
+  const now = Date.now();
+  const profile = { key: 'tests', needBytes: 1.5 * GB, command: 'new' };
+  const entry = (peakBytes, extra = {}) => ({ peakBytes, key: 'tests', seenAt: now, ...extra });
+  const commands = { huge: entry(11.72 * GB) };
+  for (let index = 0; index < 9; index += 1) commands[`small${index}`] = entry(0.5 * GB + index * 0.01 * GB);
+  const estimate = estimateNeed(profile, { tests: { peakBytes: 11.72 * GB }, commands }, undefined, now);
+  assert.equal(estimate, 1.5 * GB);
+  commands.big = entry(3 * GB); commands.big2 = entry(3 * GB);
+  assert.equal(estimateNeed(profile, { commands }, undefined, now), 3 * 1.2 * GB);
+});
+test('fewer than five keyed commands, or old or other-category ones, fall back to the profile default', () => {
+  const now = Date.now();
+  const profile = { key: 'tests', needBytes: GB, command: 'new' };
+  const four = Object.fromEntries([1, 2, 3, 4].map((n) => [`c${n}`, { peakBytes: 5 * GB, key: 'tests', seenAt: now }]));
+  assert.equal(estimateNeed(profile, { commands: four }, undefined, now), GB);
+  const stale = Object.fromEntries([1, 2, 3, 4, 5].map((n) => [`c${n}`, { peakBytes: 5 * GB, key: 'tests', seenAt: now - 8 * 24 * 60 * 60_000 }]));
+  assert.equal(estimateNeed(profile, { commands: stale }, undefined, now), GB);
+  const other = Object.fromEntries([1, 2, 3, 4, 5].map((n) => [`c${n}`, { peakBytes: 5 * GB, key: 'build', seenAt: now }]));
+  assert.equal(estimateNeed(profile, { commands: other }, undefined, now), GB);
+});
+test('keyless legacy entries are ignored by the category estimate', () => {
+  const now = Date.now();
+  const profile = { key: 'tests', needBytes: GB, command: 'new' };
+  const legacy = Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => [`c${n}`, { peakBytes: 9 * GB, seenAt: now }]));
+  assert.equal(estimateNeed(profile, { commands: legacy }, undefined, now), GB);
+});
+test('own history and a declared need are unchanged by the category estimate', () => {
+  const now = Date.now();
+  const profile = { key: 'tests', needBytes: GB, command: 'mine' };
+  const commands = Object.fromEntries([1, 2, 3, 4, 5].map((n) => [`c${n}`, { peakBytes: 4 * GB, key: 'tests', seenAt: now }]));
+  assert.equal(estimateNeed(profile, { commands: { ...commands, mine: { peakBytes: 2 * GB, key: 'tests', seenAt: now } } }, undefined, now), 2.4 * GB);
+  assert.equal(estimateNeed(profile, { commands }, 0.5 * GB, now), 0.5 * GB);
+});
+test('a holder that outgrew its reservation reduces admission headroom by the excess', () => {
+  const memory = { physicalAvailableBytes: 8 * GB, commitAvailableBytes: 6 * GB };
+  assert.equal(decide({ memory, holders: [{ needBytes: GB, peakBytes: 0.5 * GB }], needBytes: 2 * GB }).allowed, true);
+  assert.equal(decide({ memory, holders: [{ needBytes: GB, peakBytes: 3 * GB }], needBytes: 2 * GB }).allowed, false);
+  assert.equal(decide({ memory, holders: [{ needBytes: GB, peakBytes: 3 * GB }], needBytes: 1.3 * GB }).allowed, true);
 });
 test('the same words in another directory are another command', () => {
   const argv = ['node', 'node_modules/typescript/bin/tsc'];
@@ -79,6 +119,7 @@ test('a finished job teaches its own command and its kind, and an unsampled one 
   assert.equal(history.unknown.observations, 3);
   assert.equal(history.commands[command].peakBytes, 3 * GB);
   assert.equal(history.commands[command].observations, 2);
+  assert.equal(history.commands[command].key, 'unknown');
   assert.equal(history.commands['never-sampled'], undefined);
 });
 test('a command nobody ran for a month is forgotten', (t) => {

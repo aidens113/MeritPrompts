@@ -8,8 +8,13 @@ State and learned peaks live in its `v2` directory, outside the repository.
 Admission is serialized and strictly FIFO, with at most two holders. Each job
 reserves the larger of its declared need (or its command profile) and the peak
 this same command reached before in the same directory, plus 20%. A command
-seen for the first time with no declared need falls back to its profile's
-highest peak. Commands are remembered by digest, for 30 days after their last run.
+seen for the first time with no declared need is estimated from its category's
+typical command: the 90th percentile of the peaks of distinct commands of that
+category seen in the last 7 days (at least 5, else the profile default), plus 20%,
+never below the profile default. The category maximum is not used: one outlier run
+would otherwise reserve the machine for every new command and serialize them all.
+A holder that outgrows its reservation is charged at its live peak plus 20% in
+admission while it runs. Commands are remembered by digest, for 30 days after their last run.
 Profiles reserve 0.5 GiB for git, 1 for audits, 1.5 for tests, 2 for types,
 and 2.5 for builds or unknown commands. An explicit `--need-gb N` before `--`
 supplies the estimate; this command's own learned peak still applies, and
